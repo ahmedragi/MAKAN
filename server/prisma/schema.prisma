@@ -1,0 +1,112 @@
+// SmartStay — Prisma schema
+// DB: PostgreSQL  |  ORM: Prisma 5
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Users
+// ─────────────────────────────────────────────
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         Role       @default(GUEST)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  properties   Property[]
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+enum Role {
+  HOST
+  GUEST
+}
+
+// ─────────────────────────────────────────────
+// Properties
+// ─────────────────────────────────────────────
+model Property {
+  id            String    @id @default(uuid())
+  hostId        String    @map("host_id")
+  title         String
+  description   String
+  location      String
+  pricePerNight Decimal   @map("price_per_night") @db.Decimal(10, 2)
+  amenities     String[]
+  photos        String[]
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  host          User      @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
+
+  @@map("properties")
+}
+
+// ─────────────────────────────────────────────
+// Bookings
+// ─────────────────────────────────────────────
+model Booking {
+  id          String        @id @default(uuid())
+  propertyId  String        @map("property_id")
+  guestId     String        @map("guest_id")
+  checkIn     DateTime      @map("check_in") @db.Date
+  checkOut    DateTime      @map("check_out") @db.Date
+  totalAmount Decimal       @map("total_amount") @db.Decimal(10, 2)
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  property    Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  guest       User          @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  payment     Payment?
+
+  @@map("bookings")
+}
+
+enum BookingStatus {
+  PENDING
+  PAYMENT_PROCESSING
+  CONFIRMED
+  FAILED
+  EXPIRED
+}
+
+// ─────────────────────────────────────────────
+// Payments
+// ─────────────────────────────────────────────
+model Payment {
+  id             String        @id @default(uuid())
+  bookingId      String        @unique @map("booking_id")
+  paymobOrderId  String?       @unique @map("paymob_order_id")
+  paymobIntentId String?       @map("paymob_intent_id")
+  method         String?
+  status         PaymentStatus @default(PENDING)
+  amount         Decimal       @db.Decimal(10, 2)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  REFUNDED
+}
