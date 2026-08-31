@@ -201,8 +201,7 @@ The webhook handler checks `payment.status === newPaymentStatus` before writing.
 - [ ] Database (Railway/Supabase/Neon)
 - [ ] Switch Paymob to live credentials
 
----
+---    
 
-## Resume Line *(fill in when shipped)*
-
-> Built SmartStay, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinations, featuring a Postgres-level double-booking prevention system and a webhook-driven payment state machine integrated with Paymob (Meeza, Fawry, card payments). Deployed live, used by N test users.
+## Resume Line *(fill in when shipped)
+> Built SmartStay, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinat
