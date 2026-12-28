@@ -98,6 +98,7 @@ async function listProperties(req, res) {
 /**
  * GET /api/properties/:id
  * Public — full listing detail including booked date ranges for calendar.
+ * Hidden listings are visible to their own host only, so they can be edited.
  */
 async function getProperty(req, res) {
   const property = await prisma.property.findUnique({
@@ -111,7 +112,7 @@ async function getProperty(req, res) {
     },
   });
 
-  if (!property || !property.isActive) {
+  if (!property || (!property.isActive && property.hostId !== req.user?.id)) {
     const err = new Error('Property not found');
     err.statusCode = 404;
     throw err;
@@ -186,7 +187,10 @@ async function myProperties(req, res) {
  */
 async function uploadPhoto(req, res) {
   const { data } = req.body; // base64 data URI: "data:image/jpeg;base64,..."
-  if (!data) { const e = new Error('No image data'); e.statusCode = 400; throw e; }
+  // Must be an inline image: Cloudinary's uploader would also accept URLs and server file paths
+  if (typeof data !== 'string' || !data.startsWith('data:image/')) {
+    const e = new Error('Please choose an image file'); e.statusCode = 400; throw e;
+  }
 
   const result = await cloudinary.uploader.upload(data, {
     folder: 'smartstay',

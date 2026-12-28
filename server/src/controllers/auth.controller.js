@@ -73,7 +73,9 @@ async function signup(req, res) {
  * Body: { email, password }
  */
 async function login(req, res) {
-  const { email, password } = req.body;
+  // Same normalisation as signup, so capitals and stray spaces don't lock people out
+  const email    = req.body.email?.toString().trim().toLowerCase();
+  const password = req.body.password?.toString();
 
   if (!email || !password) {
     const err = new Error('email and password are required');

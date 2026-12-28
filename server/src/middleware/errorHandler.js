@@ -24,6 +24,10 @@ function errorHandler(err, _req, res, _next) {
     return res.status(400).json({ error: 'Invalid reference — related record does not exist' });
   }
 
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'That file is too large. Please use a photo under 10 MB.' });
+  }
+
   // ── Operational / expected errors carry a statusCode ──────
   const status = err.statusCode || err.status || 500;
   const message = err.message || 'Internal Server Error';

@@ -1,0 +1,82 @@
+/* ═══════════════════════════════════════════════════════════
+   SmartStay design tokens — "One brand, multiple destination personalities"
+
+   Adding a destination:
+     1. add a [data-destination="…"] block below
+     2. add an entry in src/lib/destinations.js
+   Components only ever read --accent*, never a destination's own colour.
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+  /* Shared foundation */
+  --color-background: #FAF9F6;     /* Warm White */
+  --color-surface: #FFFFFF;        /* Pure White */
+  --color-text-primary: #292929;   /* Charcoal */
+  --color-text-secondary: #706C67; /* Muted Grey, a touch darker than #77736E to reach 4.5:1 on Warm White */
+  --color-border: #EAE6E0;         /* Warm Grey, dividers and card edges */
+  --color-border-control: #8F8A83; /* 3:1 edge for inputs */
+  --color-sunken: #F3F0EA;
+
+  /* Status: kept separate from destination colours */
+  --status-success-bg: #E3F1E4;  --status-success-text: #1F5B2C;
+  --status-warning-bg: #FBEFD0;  --status-warning-text: #7A4A08;
+  --status-info-bg:    #E4EAF4;  --status-info-text:    #2F4A7A;
+  --status-danger-bg:  #FBE4E1;  --status-danger-text:  #96231B;
+  --status-neutral-bg: #EEEBE6;  --status-neutral-text: #5C5853;
+
+  /* Destination palettes */
+  --destination-cairo-primary: #B96748;         /* Terracotta */
+  --destination-cairo-secondary: #C4A484;       /* Sandstone */
+  --destination-cairo-dark: #45352D;            /* Espresso */
+  --destination-cairo-strong: #A65A3D;          /* Terracotta, darkened for white text */
+  --destination-sahel-primary: #3A9EAD;         /* Mediterranean Blue */
+  --destination-sahel-secondary: #75C9C5;       /* Turquoise */
+  --destination-sahel-dark: #245466;            /* Deep Ocean */
+  --destination-sahel-strong: #2A7A87;          /* Mediterranean Blue, darkened for white text */
+  --destination-countryside-primary: #687D4D;   /* Olive Green */
+  --destination-countryside-secondary: #A5B58B; /* Sage */
+  --destination-countryside-dark: #344F3B;      /* Forest Green */
+  --destination-countryside-strong: #5E7245;    /* Olive, darkened for white text */
+
+  /* Type */
+  --font-heading: 'Alexandria', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Karla', 'Segoe UI', system-ui, sans-serif;
+
+  /* Shape and depth */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --shadow-raised: 0 1px 2px rgb(41 41 41 / .05), 0 10px 28px -14px rgb(41 41 41 / .22);
+}
+
+/* Active accent. Neutral charcoal until a destination is known. */
+:root, [data-destination] {
+  --accent: #292929;          /* decorative shapes, large graphics */
+  --accent-strong: #292929;   /* button fills, links, small text */
+  --accent-secondary: #C9C3BA;
+  --accent-dark: #292929;
+  --motif: none;
+}
+[data-destination="cairo"] {
+  --accent: var(--destination-cairo-primary);
+  --accent-strong: var(--destination-cairo-strong);
+  --accent-secondary: var(--destination-cairo-secondary);
+  --accent-dark: var(--destination-cairo-dark);
+  /* Eight-point star */
+  --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='20' fill='none' stroke='%23000' stroke-width='1.5'%3E%3Cpath d='M10 4h12v12H10z'/%3E%3Cpath d='M16 1.5 24.5 10 16 18.5 7.5 10z'/%3E%3Cpath d='M0 10h7.5M24.5 10H32'/%3E%3C/svg%3E");
+}
+[data-destination="sahel"] {
+  --accent: var(--destination-sahel-primary);
+  --accent-strong: var(--destination-sahel-strong);
+  --accent-secondary: var(--destination-sahel-secondary);
+  --accent-dark: var(--destination-sahel-dark);
+  /* Waves */
+  --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='20' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M0 7c5.300-5 10.700-5 16 0s10.700 5 16 0M0 14c5.300-5 10.700-5 16 0s10.700 5 16 0'/%3E%3C/svg%3E");
+}
+[data-destination="countryside"] {
+  --accent: var(--destination-countryside-primary);
+  --accent-strong: var(--destination-countryside-strong);
+  --accent-secondary: var(--destination-countryside-secondary);
+  --accent-dark: var(--destination-countryside-dark);
+  /* Leaves on a stem */
+  --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='20'%3E%3Cpath d='M0 9.300h32v1.400H0zM3 9.500C5 3.500 10 2 15 2c0 5-5 7.500-12 7.500zM18 10.500c2 6 7 7.500 12 7.500 0-5-5-7.500-12-7.500z'/%3E%3C/svg%3E");
+}

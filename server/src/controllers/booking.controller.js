@@ -1,22 +1,17 @@
 const prisma = require('../lib/prisma');
+const { httpError, todayInEgypt } = require('../lib/bookingRules');
 
 // ── State machine ──────────────────────────────────────────
-// Valid transitions: which statuses a booking can move TO from a given status.
-const VALID_TRANSITIONS = {
-  PENDING:            ['PAYMENT_PROCESSING', 'EXPIRED', 'FAILED'],
-  PAYMENT_PROCESSING: ['CONFIRMED', 'FAILED'],
-  CONFIRMED:          [],          // terminal — only refund flow (Phase 4+) changes this
-  FAILED:             [],          // terminal
-  EXPIRED:            [],          // terminal
+// PENDING ⇄ PAYMENT_PROCESSING → CONFIRMED
+//       ↘          ↙
+//         EXPIRED (cancelled)
+//
+// Only a verified Paymob webhook confirms a booking. Through this API people can
+// only cancel, and only from these statuses.
+const CANCELLABLE = {
+  guest: ['PENDING', 'PAYMENT_PROCESSING'],
+  host:  ['PENDING'], // not while the guest may be paying
 };
-
-function assertTransition(from, to) {
-  if (!VALID_TRANSITIONS[from]?.includes(to)) {
-    const err = new Error(`Cannot transition booking from ${from} to ${to}`);
-    err.statusCode = 422;
-    throw err;
-  }
-}
 
 // ── Helpers ────────────────────────────────────────────────
 
@@ -66,6 +61,10 @@ async function createBooking(req, res) {
     const err = new Error('Check-out must be at least one day after check-in');
     err.statusCode = 400;
     throw err;
+  }
+
+  if (inDate.toISOString().slice(0, 10) < todayInEgypt()) {
+    throw httpError(400, 'Check-in cannot be in the past');
   }
 
   // Verify property exists and is active
@@ -148,39 +147,31 @@ async function getBooking(req, res) {
 
 /**
  * PATCH /api/bookings/:id/status
- * Internal / Phase 4 webhook use — advance booking status via state machine.
- * Guests can also cancel a PENDING booking (→ EXPIRED).
+ * Cancel a booking that hasn't been paid for: { status: 'EXPIRED' }.
  */
 async function updateBookingStatus(req, res) {
   const { status } = req.body;
-  if (!status) { const e = new Error('status is required'); e.statusCode = 400; throw e; }
+  if (!status) throw httpError(400, 'status is required');
 
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id },
     include: { property: { select: { hostId: true } } },
   });
+  if (!booking) throw httpError(404, 'Booking not found');
 
-  if (!booking) { const e = new Error('Booking not found'); e.statusCode = 404; throw e; }
-
-  // Guests may only cancel their own pending bookings
   const isGuest = booking.guestId === req.user.id;
   const isHost  = booking.property.hostId === req.user.id;
+  if (!isGuest && !isHost) throw httpError(403, 'Forbidden');
+  if (status !== 'EXPIRED') throw httpError(403, 'Bookings can only be cancelled (set to EXPIRED) here');
 
-  if (!isGuest && !isHost) { const e = new Error('Forbidden'); e.statusCode = 403; throw e; }
-  if (isGuest && status !== 'EXPIRED') {
-    const e = new Error('Guests may only cancel (set to EXPIRED) a pending booking');
-    e.statusCode = 403;
-    throw e;
-  }
-
-  assertTransition(booking.status, status);
-
-  const updated = await prisma.booking.update({
-    where: { id: req.params.id },
-    data: { status },
+  // Conditional update, so a payment confirmed at this very moment wins over the cancel
+  const { count } = await prisma.booking.updateMany({
+    where: { id: booking.id, status: { in: CANCELLABLE[isGuest ? 'guest' : 'host'] } },
+    data:  { status: 'EXPIRED' },
   });
+  if (count === 0) throw httpError(422, 'This booking can no longer be cancelled');
 
-  res.json({ booking: updated });
+  res.json({ booking: await prisma.booking.findUnique({ where: { id: booking.id } }) });
 }
 
 /**
