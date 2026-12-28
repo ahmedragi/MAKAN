@@ -213,8 +213,7 @@ Paymob can't reach `localhost`. To test payments locally, expose port 4000 with 
 - [ ] Switch Paymob to live credentials (`PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`, `PAYMOB_INTEGRATION_IDS`)
 - [ ] Update Paymob dashboard webhook URL → `https://<backend-url>/api/webhooks/paymob`
 
----
+---    
 
-## Resume Line *(fill in when shipped)*
-
-> Built Makan, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinations, featuring a Postgres-level double-booking prevention system and a webhook-driven payment state machine integrated with Paymob (Meeza, Fawry, card payments). Deployed live, used by N test users.
+## Resume Line *(fill in when shipped)
+> Built Makan, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinat
