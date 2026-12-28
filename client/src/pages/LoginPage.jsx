@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import useTitle from '../lib/useTitle';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation(); // state.from: page to return to
+  useTitle('Sign in');
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -21,7 +24,7 @@ export default function LoginPage() {
     try {
       const { data } = await api.post('/auth/login', form);
       login(data.token, data.user);
-      navigate('/');
+      navigate(state?.from || '/', { replace: true });
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed');
     } finally {
@@ -30,24 +33,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="page">
-      <h1 style={{ marginBottom: '1.5rem' }}>Sign in</h1>
-      {error && <div className="alert alert-error">{error}</div>}
+    <div className="container auth-page">
+      <h1 className="page-title">Sign in</h1>
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
       <form onSubmit={onSubmit}>
         <div className="form-group">
           <label htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" value={form.email} onChange={onChange} required />
+          <input id="email" name="email" type="email" autoComplete="email" value={form.email} onChange={onChange} required />
         </div>
         <div className="form-group">
           <label htmlFor="password">Password</label>
-          <input id="password" name="password" type="password" value={form.password} onChange={onChange} required />
+          <input id="password" name="password" type="password" autoComplete="current-password" value={form.password} onChange={onChange} required />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: '100%' }}>
+        <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
           {loading ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p style={{ marginTop: '1rem', fontSize: '0.9rem', textAlign: 'center' }}>
-        No account? <Link to="/signup">Sign up</Link>
+      <p className="auth-switch">
+        New to SmartStay? <Link to="/signup" state={state} className="text-link">Sign up</Link>
       </p>
     </div>
   );

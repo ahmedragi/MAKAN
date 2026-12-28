@@ -12,17 +12,23 @@ const propertyRoutes = require('./routes/property.routes');
 const bookingRoutes  = require('./routes/booking.routes');
 const paymentRoutes  = require('./routes/payment.routes');
 const errorHandler = require('./middleware/errorHandler');
+const { releaseStaleHolds } = require('./lib/bookingRules');
 
 const app = express();
 
 // ── Middleware ─────────────────────────────────────────────
 app.use(helmet());
-app.use(cors());
-app.use(morgan('dev'));
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  credentials: true,
+}));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // Raw body needed for Paymob HMAC webhook — keep before json()
 app.use('/api/webhooks', express.raw({ type: '*/*' }));
-app.use(express.json());
+// Photo uploads need a bigger limit; their route parses the body itself, after checking the user is a host
+const parseJson = express.json();
+app.use((req, res, next) => (req.path === '/api/properties/upload' ? next() : parseJson(req, res, next)));
 
 // ── Routes ─────────────────────────────────────────────────
 app.use('/api/auth',       authRoutes);
@@ -44,6 +50,11 @@ if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`SmartStay API running on port ${PORT}`);
   });
+
+  // Give back dates from abandoned checkouts
+  const sweep = () => releaseStaleHolds().catch(err => console.error('Releasing holds failed:', err.message));
+  sweep();
+  setInterval(sweep, 60_000);
 }
 
 module.exports = app;

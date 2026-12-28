@@ -84,7 +84,7 @@ The client proxies `/api/*` to `:4000` via Vite config — no CORS setup needed 
 
 ```bash
 cd server
-npm test           # Jest + Supertest, 18 tests
+npm test           # Jest + Supertest, 37 tests
 ```
 
 ### Demo accounts (after seed)
@@ -124,7 +124,7 @@ npm test           # Jest + Supertest, 18 tests
 |---|---|---|---|
 | POST | `/api/bookings` | GUEST | Create booking |
 | GET | `/api/bookings/:id` | GUEST or HOST | Booking detail |
-| PATCH | `/api/bookings/:id/status` | GUEST/HOST | Advance status (state machine) |
+| PATCH | `/api/bookings/:id/status` | GUEST/HOST | Cancel an unpaid booking (`{ status: 'EXPIRED' }`) |
 | GET | `/api/bookings/host/mine` | HOST | All bookings across host's properties |
 | GET | `/api/users/me/bookings` | GUEST | Guest's own bookings |
 
@@ -133,7 +133,7 @@ npm test           # Jest + Supertest, 18 tests
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/api/payments/initiate` | GUEST | Create Paymob intention → redirect URL |
-| GET | `/api/payments/by-intention/:id` | GUEST | Lookup booking by intention ID |
+| GET | `/api/payments/by-order/:orderId` | GUEST | Lookup own booking by Paymob order ID |
 | POST | `/api/webhooks/paymob` | — (HMAC) | Paymob webhook (HMAC verified, idempotent) |
 
 ---
@@ -147,17 +147,22 @@ See [`server/prisma/migrations/no_double_booking.sql`](server/prisma/migrations/
 
 ### Booking state machine
 ```
-PENDING → PAYMENT_PROCESSING → CONFIRMED (terminal)
-        ↓                    ↓
-      EXPIRED              FAILED   (terminal)
+PENDING ⇄ PAYMENT_PROCESSING → CONFIRMED
+      ↘          ↙
+        EXPIRED (cancelled)
 ```
-Transitions are validated server-side. `PENDING` bookings can coexist (Fawry pays later at kiosk). The EXCLUDE constraint only activates on `PAYMENT_PROCESSING` and `CONFIRMED`.
+- Starting payment moves the booking to `PAYMENT_PROCESSING`, which holds the dates. The EXCLUDE constraint applies to `PAYMENT_PROCESSING` and `CONFIRMED`; `PENDING` bookings can coexist.
+- An abandoned payment releases its hold after `PAYMENT_HOLD_MINUTES` (default 60), or `KIOSK_HOLD_MINUTES` (default 1440) once Paymob reports it as pending. The guest can retry or cancel at any time before paying.
+- Only a signed Paymob webhook can confirm a booking. The status endpoint can only cancel.
+- Money that can't be matched to a stay (paid after cancelling, dates already taken, wrong amount, paid twice) is logged as `PAYMENT NEEDS REVIEW`. Refund those from the Paymob dashboard.
 
 ### Paymob Payment Intentions
 Uses the v3 Intentions API (`/v1/intention/`) with the secret key (`egy_sk_test_...`). Integration IDs are loaded from `PAYMOB_INTEGRATION_IDS` (comma-separated) so additional payment methods can be added without code changes.
 
-### Webhook idempotency
-The webhook handler checks `payment.status === newPaymentStatus` before writing. Paymob retries are silently ignored.
+### Webhook verification
+The signature covers a fixed list of transaction fields, not the raw body (see `HMAC_FIELDS` in `paymob.service.js`). Repeated events are ignored, and a late "declined" never undoes a successful payment.
+
+Paymob can't reach `localhost`. To test payments locally, expose port 4000 with a tunnel and set `BACKEND_URL` to its address.
 
 ---
 
@@ -193,13 +198,20 @@ The webhook handler checks `payment.status === newPaymentStatus` before writing.
 - [x] Mobile-responsive navbar (hamburger menu)
 - [x] Server-side input validation (email format, password length)
 - [x] Prisma error middleware (P2002 → 409, P2025 → 404)
-- [x] 18 integration tests (booking logic + payment guards)
+- [x] 37 integration tests (bookings, payment lifecycle, listings)
 
 ### Phase 7 — Deploy
-- [ ] Frontend (Vercel)
-- [ ] Backend (Railway/Render)
-- [ ] Database (Railway/Supabase/Neon)
-- [ ] Switch Paymob to live credentials
+- [ ] Provision a managed Postgres DB (Neon / Supabase / Railway)
+      - After first deploy run: `psql $DATABASE_URL -f prisma/migrations/no_double_booking.sql`
+- [ ] Deploy backend to Railway or Render
+      - Set all env vars from `server/.env.example`
+      - `railway.toml` / `render.yaml` are pre-configured in `server/`
+      - `npx prisma migrate deploy` runs automatically on start
+- [ ] Deploy frontend to Vercel
+      - Root directory: `client`
+      - Edit `client/vercel.json` → replace `your-backend-url` with your real backend URL
+- [ ] Switch Paymob to live credentials (`PAYMOB_SECRET_KEY`, `PAYMOB_PUBLIC_KEY`, `PAYMOB_HMAC_SECRET`, `PAYMOB_INTEGRATION_IDS`)
+- [ ] Update Paymob dashboard webhook URL → `https://<backend-url>/api/webhooks/paymob`
 
 ---
 

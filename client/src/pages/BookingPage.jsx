@@ -2,6 +2,10 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { destinationFor } from '../lib/destinations';
+import { egp, nightsBetween, plural } from '../lib/format';
+import useTitle from '../lib/useTitle';
+import StaySummary from '../components/StaySummary';
 
 export default function BookingPage() {
   const { id: propertyId } = useParams();
@@ -17,9 +21,8 @@ export default function BookingPage() {
   const [booking,  setBooking]  = useState(false); // submitting
   const [error,    setError]    = useState('');
 
-  const nights = checkIn && checkOut
-    ? Math.round((new Date(checkOut) - new Date(checkIn)) / 86_400_000)
-    : 0;
+  const nights = nightsBetween(checkIn, checkOut);
+  useTitle('Confirm your booking');
 
   useEffect(() => {
     if (!checkIn || !checkOut || nights < 1) {
@@ -48,102 +51,48 @@ export default function BookingPage() {
     }
   }
 
-  if (loading) return <div className="container" style={{ paddingTop: '2rem' }}>Loading…</div>;
-  if (error && !property) return <div className="container" style={{ paddingTop: '2rem' }}><p className="alert alert-error">{error}</p></div>;
+  if (loading) return <div className="container page-body muted" role="status">Loading your booking…</div>;
+  if (!property) return <div className="container page-body"><p className="alert alert-error" role="alert">{error}</p></div>;
 
-  const total = property ? nights * Number(property.pricePerNight) : 0;
+  const total = nights * Number(property.pricePerNight);
 
   return (
-    <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
-      <h1 style={{ fontSize: '1.4rem', marginBottom: '1.5rem' }}>Confirm your booking</h1>
+    <div className="container page-body" data-destination={destinationFor(property.location)?.key ?? ''}>
+      <h1 className="page-title">Confirm your booking</h1>
 
-      <div className="booking-confirm-layout">
-        {/* ── Left: summary ── */}
-        <div className="booking-confirm-main">
-          {/* Property snippet */}
-          <div className="confirm-property-row">
-            {property.photos?.[0] && (
-              <img src={property.photos[0]} alt={property.title} className="confirm-property-img" />
-            )}
-            <div>
-              <p style={{ fontSize: '0.8rem', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                {property.location}
-              </p>
-              <h2 style={{ fontSize: '1rem', fontWeight: 600, margin: '0.15rem 0' }}>{property.title}</h2>
-            </div>
-          </div>
-
-          {/* Date summary */}
-          <div className="confirm-dates">
-            <div className="confirm-date-block">
-              <p className="confirm-label">Check-in</p>
-              <p className="confirm-value">{formatDate(checkIn)}</p>
-            </div>
-            <div className="confirm-date-divider" />
-            <div className="confirm-date-block">
-              <p className="confirm-label">Check-out</p>
-              <p className="confirm-value">{formatDate(checkOut)}</p>
-            </div>
-            <div className="confirm-date-divider" />
-            <div className="confirm-date-block">
-              <p className="confirm-label">Duration</p>
-              <p className="confirm-value">{nights} night{nights > 1 ? 's' : ''}</p>
-            </div>
-          </div>
-
-          {/* Guest info */}
-          <div style={{ marginTop: '1.5rem', padding: '1rem', background: '#f9fafb', borderRadius: 8 }}>
-            <p style={{ fontSize: '0.875rem', color: '#6b7280', marginBottom: '0.25rem' }}>Booking as</p>
-            <p style={{ fontWeight: 600 }}>{user?.name}</p>
-            <p style={{ fontSize: '0.875rem', color: '#6b7280' }}>{user?.email}</p>
-          </div>
-
-          {/* Cancellation note */}
-          <p style={{ marginTop: '1.25rem', fontSize: '0.85rem', color: '#6b7280', lineHeight: 1.6 }}>
-            You can cancel a pending booking before payment is processed. Once confirmed, cancellation
-            policies will apply (coming in a future update).
-          </p>
+      <div className="detail-layout">
+        <div className="detail-main">
+          <StaySummary property={property} checkIn={checkIn} checkOut={checkOut} />
+          <section>
+            <h2>Booking as</h2>
+            <p>{user?.name}</p>
+            <p className="muted">{user?.email}</p>
+          </section>
+          <section>
+            <h2>Changing your mind</h2>
+            <p className="prose">You can cancel for free any time before you pay.</p>
+          </section>
         </div>
 
-        {/* ── Right: price panel ── */}
-        <div className="booking-confirm-sidebar">
+        <aside className="detail-sidebar" aria-label="Price">
           <div className="booking-panel">
-            <h3 style={{ fontSize: '1rem', marginBottom: '1rem' }}>Price breakdown</h3>
-
-            <div className="price-breakdown">
-              <span>EGP {Number(property.pricePerNight).toLocaleString('en-EG')} × {nights} night{nights > 1 ? 's' : ''}</span>
-              <span>EGP {total.toLocaleString('en-EG')}</span>
+            <h2>Price</h2>
+            <div className="price-row">
+              <span>{egp(property.pricePerNight)} × {plural(nights, 'night')}</span>
+              <span>{egp(total)}</span>
             </div>
-
-            <div className="price-breakdown" style={{ borderTop: '1px solid #e5e7eb', paddingTop: '0.75rem', fontWeight: 700, fontSize: '1rem' }}>
-              <span>Total</span>
-              <span>EGP {total.toLocaleString('en-EG')}</span>
+            <div className="price-row price-total">
+              <strong>Total</strong>
+              <strong>{egp(total)}</strong>
             </div>
-
-            {error && <p className="alert alert-error" style={{ marginTop: '1rem' }}>{error}</p>}
-
-            <button
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: '1.25rem', fontSize: '1rem', padding: '0.75rem' }}
-              onClick={onConfirm}
-              disabled={booking}
-            >
-              {booking ? 'Confirming…' : 'Confirm & proceed to payment'}
+            {error && <p className="alert alert-error" role="alert">{error}</p>}
+            <button className="btn btn-primary btn-block" onClick={onConfirm} disabled={booking}>
+              {booking ? 'Confirming…' : 'Confirm booking'}
             </button>
-
-            <p style={{ fontSize: '0.8rem', color: '#6b7280', textAlign: 'center', marginTop: '0.5rem' }}>
-              Payment will be handled securely via Paymob
-            </p>
+            <p className="muted panel-note">You'll choose how to pay on the next step</p>
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );
-}
-
-function formatDate(str) {
-  if (!str) return '';
-  return new Date(str + 'T00:00:00').toLocaleDateString('en-EG', {
-    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-  });
 }

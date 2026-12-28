@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
@@ -7,56 +7,49 @@ export default function Navbar() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
+  function close() { setOpen(false); }
+
   function onLogout() {
     logout();
-    setOpen(false);
+    close();
     navigate('/');
   }
 
-  function close() { setOpen(false); }
-
   return (
-    <nav className="navbar">
-      <div className="container inner">
-        <Link to="/" className="brand" onClick={close}>SmartStay</Link>
+    <header className="navbar" onKeyDown={e => e.key === 'Escape' && close()}>
+      <nav className="container navbar-inner" aria-label="Main">
+        <Link to="/" className="brand" onClick={close}>
+          <img src="/favicon.svg" alt="" width="26" height="26" /> SmartStay
+        </Link>
 
-        {/* ── Hamburger (mobile only) ── */}
         <button
           className="nav-hamburger"
-          aria-label="Toggle menu"
+          aria-label="Menu"
           aria-expanded={open}
+          aria-controls="nav-links"
           onClick={() => setOpen(o => !o)}
         >
           <span className={`hamburger-icon ${open ? 'open' : ''}`} />
         </button>
 
-        {/* ── Links ── */}
-        <div className={`nav-links ${open ? 'nav-open' : ''}`}>
+        <div id="nav-links" className={`nav-links ${open ? 'nav-open' : ''}`}>
+          <NavLink to="/search" onClick={close}>Browse stays</NavLink>
           {user ? (
             <>
               {user.role === 'HOST'
-                ? <Link to="/host/dashboard" onClick={close}>Dashboard</Link>
-                : <Link to="/my-bookings" onClick={close}>My bookings</Link>}
-              <Link to="/search" onClick={close}>Search</Link>
+                ? <NavLink to="/host/dashboard" onClick={close}>Host dashboard</NavLink>
+                : <NavLink to="/my-bookings" onClick={close}>My bookings</NavLink>}
               <span className="nav-username">{user.name}</span>
-              <button onClick={onLogout}>Sign out</button>
+              <button type="button" onClick={onLogout}>Sign out</button>
             </>
           ) : (
             <>
-              <Link to="/search" onClick={close}>Browse stays</Link>
-              <Link to="/login" onClick={close}>Login</Link>
-              <Link
-                to="/signup"
-                className="btn btn-primary"
-                style={{ padding: '0.4rem 1rem', fontSize: '0.875rem' }}
-                onClick={close}
-              >
-                Sign up
-              </Link>
+              <NavLink to="/login" onClick={close}>Sign in</NavLink>
+              <Link to="/signup" className="btn btn-primary btn-small" onClick={close}>Sign up</Link>
             </>
           )}
         </div>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }

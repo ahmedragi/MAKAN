@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+import { destinationFor, DESTINATIONS } from '../lib/destinations';
+import { DestinationTag, Thumb } from './PropertyCard';
+import Icon from './Icon';
 
 const AMENITY_OPTIONS = [
   'WiFi', 'Air conditioning', 'Private pool', 'Sea view', 'Parking',
@@ -48,14 +51,17 @@ export default function HostListingForm({ existing, onSaved }) {
             try {
               const { data } = await api.post('/properties/upload', { data: reader.result });
               resolve(data.url);
-            } catch { reject(new Error('Upload failed')); }
+            } catch (err) { reject(err); }
           };
+          reader.onerror = () => reject(reader.error);
           reader.readAsDataURL(file);
         });
       }));
       setForm(f => ({ ...f, photos: [...f.photos, ...urls] }));
-    } catch {
-      setError('One or more photos failed to upload. Check your Cloudinary credentials.');
+    } catch (err) {
+      // 4xx messages say what is wrong with the photo
+      const status = err.response?.status;
+      setError(status >= 400 && status < 500 ? err.response.data.error : 'Some photos didn\'t upload. Please try again.');
     } finally {
       setUploading(false);
     }
@@ -77,53 +83,59 @@ export default function HostListingForm({ existing, onSaved }) {
       }
       onSaved ? onSaved() : navigate('/host/dashboard');
     } catch (err) {
-      setError(err.response?.data?.error || 'Save failed');
+      setError(err.response?.data?.error || 'Could not save the listing. Please try again.');
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} style={{ maxWidth: 640 }}>
-      {error && <div className="alert alert-error">{error}</div>}
+    <form onSubmit={onSubmit} className="listing-form">
+      {error && <div className="alert alert-error" role="alert">{error}</div>}
 
       <div className="form-group">
-        <label>Title</label>
-        <input name="title" value={form.title} onChange={onChange} required placeholder="Beachfront chalet, 3 bedrooms…" />
+        <label htmlFor="listing-title">Title</label>
+        <input id="listing-title" name="title" value={form.title} onChange={onChange} required placeholder="Beachfront chalet, 3 bedrooms…" />
       </div>
 
       <div className="form-group">
-        <label>Location</label>
-        <input name="location" value={form.location} onChange={onChange} required placeholder="North Coast — Marina 5" />
+        <label htmlFor="listing-location">Location</label>
+        <input id="listing-location" name="location" value={form.location} onChange={onChange} required placeholder="North Coast, Marina 5" aria-describedby="location-hint" />
+        <p id="location-hint" className="field-hint">
+          {destinationFor(form.location)
+            ? <>Guests will find this under <DestinationTag location={form.location} /></>
+            : `Mention ${DESTINATIONS.map(d => d.name).join(', ')} or a known area so guests can find it by destination.`}
+        </p>
       </div>
 
       <div className="form-group">
-        <label>Price per night (EGP)</label>
-        <input name="pricePerNight" type="number" min="1" value={form.pricePerNight} onChange={onChange} required />
+        <label htmlFor="listing-pricePerNight">Price per night (EGP)</label>
+        <input id="listing-pricePerNight" name="pricePerNight" type="number" min="1" value={form.pricePerNight} onChange={onChange} required />
       </div>
 
       <div className="form-group">
-        <label>Description</label>
+        <label htmlFor="listing-description">Description</label>
         <textarea
+          id="listing-description"
           name="description"
           value={form.description}
           onChange={onChange}
           required
-          rows={4}
-          style={{ resize: 'vertical' }}
+          rows={5}
           placeholder="Describe the property, its surroundings, what makes it special…"
         />
       </div>
 
       {/* Amenities */}
-      <div className="form-group">
-        <label>Amenities</label>
-        <div className="amenity-picker">
+      <div className="form-group" role="group" aria-labelledby="amenities-label">
+        <span id="amenities-label" className="label">Amenities</span>
+        <div className="chip-row">
           {AMENITY_OPTIONS.map(a => (
             <button
               key={a}
               type="button"
-              className={`amenity-tag clickable ${form.amenities.includes(a) ? 'selected' : ''}`}
+              className="chip"
+              aria-pressed={form.amenities.includes(a)}
               onClick={() => toggleAmenity(a)}
             >
               {a}
@@ -134,15 +146,15 @@ export default function HostListingForm({ existing, onSaved }) {
 
       {/* Photos */}
       <div className="form-group">
-        <label>Photos</label>
-        <input type="file" accept="image/*" multiple onChange={onFileChange} disabled={uploading} />
-        {uploading && <p style={{ fontSize: '0.85rem', color: '#6b7280' }}>Uploading…</p>}
+        <label htmlFor="listing-photos">Photos</label>
+        <input id="listing-photos" type="file" accept="image/*" multiple onChange={onFileChange} disabled={uploading} />
+        {uploading && <p className="field-hint" role="status">Uploading…</p>}
         {form.photos.length > 0 && (
           <div className="photo-preview-row">
             {form.photos.map(url => (
               <div key={url} className="photo-preview-item">
-                <img src={url} alt="" />
-                <button type="button" className="photo-remove" onClick={() => removePhoto(url)}>×</button>
+                <Thumb src={url} width={300} />
+                <button type="button" className="photo-remove" aria-label="Remove photo" onClick={() => removePhoto(url)}><Icon name="close" size={16} /></button>
               </div>
             ))}
           </div>

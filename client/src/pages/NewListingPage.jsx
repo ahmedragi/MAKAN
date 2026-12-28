@@ -1,11 +1,13 @@
 import { useNavigate } from 'react-router-dom';
+import useTitle from '../lib/useTitle';
 import HostListingForm from '../components/HostListingForm';
 
 export default function NewListingPage() {
   const navigate = useNavigate();
+  useTitle('New listing');
   return (
-    <div className="container" style={{ paddingTop: '2rem', paddingBottom: '4rem' }}>
-      <h1 style={{ fontSize: '1.4rem', marginBottom: '1.5rem' }}>Create a new listing</h1>
+    <div className="container page-body">
+      <h1 className="page-title">Create a new listing</h1>
       <HostListingForm onSaved={() => navigate('/host/dashboard')} />
     </div>
   );

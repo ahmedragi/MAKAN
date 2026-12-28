@@ -1,122 +1,133 @@
 const prisma = require('../lib/prisma');
-const { createIntention, verifyHmac } = require('../lib/paymob.service');
+const { createIntention, verifyHmac, bookingIdFromReference } = require('../lib/paymob.service');
+const { httpError, todayInEgypt, isDatesTakenError, releaseStaleHolds } = require('../lib/bookingRules');
+
+const DATES_TAKEN = 'These dates have just been taken. Please choose other dates.';
 
 // ── Helpers ────────────────────────────────────────────────
 
-/**
- * Map Paymob transaction success/pending states → our PaymentStatus + BookingStatus.
- */
-function resolveStatuses(txn) {
-  const success = txn.success === true  || txn.success === 'true';
-  const pending = txn.pending === true  || txn.pending === 'true';
-  const voided  = txn.is_void === true  || txn.is_void === 'true';
-  const refunded = txn.is_refund === true || txn.is_refund === 'true';
+const isTrue = (value) => value === true || value === 'true';
 
-  if (refunded || voided) return { payment: 'REFUNDED', booking: null };
-  if (success)  return { payment: 'PAID',      booking: 'CONFIRMED' };
-  if (pending)  return { payment: 'PROCESSING', booking: 'PAYMENT_PROCESSING' };
-  return         { payment: 'FAILED',     booking: 'FAILED' };
+/** What a Paymob transaction means for our payment record. */
+function paymentStatusFor(txn) {
+  if (['is_refunded', 'is_refund', 'is_voided', 'is_void'].some(k => isTrue(txn[k]))) return 'REFUNDED';
+  if (isTrue(txn.success)) return 'PAID';
+  if (isTrue(txn.pending)) return 'PROCESSING';
+  return 'FAILED';
+}
+
+/** Money arrived but can't be matched to a stay. Someone has to act on this line. */
+function flagForReview(reason, payment, txn) {
+  console.error(`PAYMENT NEEDS REVIEW: ${reason} (booking ${payment.bookingId}, Paymob transaction ${txn.id}, order ${txn.order?.id})`);
 }
 
 // ── Controllers ────────────────────────────────────────────
 
 /**
  * POST /api/payments/initiate
- * Guest initiates payment for a PENDING booking.
- * Creates a Paymob Intention and returns the redirect URL.
+ * Guest starts, or restarts, payment. Holds the dates first, so nobody is sent
+ * to checkout for dates that are already gone.
  */
 async function initiatePayment(req, res) {
   const { bookingId } = req.body;
+  if (!bookingId) throw httpError(400, 'bookingId is required');
 
-  if (!bookingId) {
-    const err = new Error('bookingId is required');
-    err.statusCode = 400;
-    throw err;
-  }
+  await releaseStaleHolds();
 
-  // Fetch booking + property + guest
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
     include: {
-      property: { select: { title: true, hostId: true } },
+      property: { select: { title: true } },
+      guest:    { select: { name: true, email: true } },
       payment:  true,
     },
   });
 
-  if (!booking) {
-    const err = new Error('Booking not found');
-    err.statusCode = 404;
+  if (!booking) throw httpError(404, 'Booking not found');
+  if (booking.guestId !== req.user.id) throw httpError(403, 'Forbidden');
+  if (booking.payment?.status === 'PAID') throw httpError(409, 'This booking has already been paid for');
+  if (!['PENDING', 'PAYMENT_PROCESSING'].includes(booking.status)) {
+    throw httpError(400, `Cannot initiate payment for a booking with status ${booking.status}`);
+  }
+  if (booking.checkIn.toISOString().slice(0, 10) < todayInEgypt()) {
+    throw httpError(400, 'The check-in date has passed. Please make a new booking.');
+  }
+
+  // Hold the dates (the EXCLUDE constraint decides). Also restarts the hold timer on a retry.
+  try {
+    const { count } = await prisma.booking.updateMany({
+      where: { id: booking.id, status: { in: ['PENDING', 'PAYMENT_PROCESSING'] } },
+      data:  { status: 'PAYMENT_PROCESSING' },
+    });
+    if (count === 0) throw httpError(409, 'This booking has changed. Refresh the page and try again.');
+  } catch (err) {
+    if (isDatesTakenError(err)) throw httpError(409, DATES_TAKEN);
     throw err;
   }
 
-  // Only the guest who made the booking can pay
-  if (booking.guestId !== req.user.id) {
-    const err = new Error('Forbidden');
-    err.statusCode = 403;
-    throw err;
+  let intention;
+  try {
+    intention = await createIntention({
+      bookingId:     booking.id,
+      amountEGP:     Number(booking.totalAmount),
+      guestEmail:    booking.guest.email,
+      guestName:     booking.guest.name,
+      propertyTitle: booking.property.title,
+    });
+  } catch (err) {
+    // Log Paymob's reason but never the request, which carries the secret key
+    console.error('Paymob intention failed:', err.response?.status ?? err.code, err.response?.data ?? err.message);
+    // A first attempt that never reached checkout shouldn't block the dates
+    if (booking.status === 'PENDING') {
+      await prisma.booking.updateMany({
+        where: { id: booking.id, status: 'PAYMENT_PROCESSING' },
+        data:  { status: 'PENDING' },
+      });
+    }
+    throw httpError(502, 'The payment service is not responding. Please try again in a moment.');
   }
 
-  if (booking.status !== 'PENDING') {
-    const err = new Error(`Cannot initiate payment for a booking with status ${booking.status}`);
-    err.statusCode = 400;
-    throw err;
+  const attempt = {
+    paymobOrderId:  intention.paymobOrderId,
+    paymobIntentId: intention.intentionId,
+    status: 'PROCESSING',
+    method: null,
+  };
+  if (booking.payment) {
+    // Don't overwrite an earlier attempt that was paid while we were talking to Paymob
+    const { count } = await prisma.payment.updateMany({
+      where: { bookingId: booking.id, status: { not: 'PAID' } },
+      data:  attempt,
+    });
+    if (count === 0) throw httpError(409, 'This booking has already been paid for');
+  } else {
+    await prisma.payment.create({
+      data: { ...attempt, bookingId: booking.id, amount: booking.totalAmount },
+    });
   }
-
-  // Fetch guest details for billing
-  const guest = await prisma.user.findUnique({
-    where: { id: req.user.id },
-    select: { name: true, email: true },
-  });
-
-  // Create Paymob intention
-  const intention = await createIntention({
-    bookingId:     booking.id,
-    amountEGP:     parseFloat(booking.totalAmount),
-    guestEmail:    guest.email,
-    guestName:     guest.name,
-    propertyTitle: booking.property.title,
-  });
-
-  // Upsert payment record
-  await prisma.payment.upsert({
-    where:  { bookingId: booking.id },
-    update: {
-      paymobOrderId:  intention.paymobOrderId,
-      paymobIntentId: intention.intentionId,
-      status: 'PROCESSING',
-    },
-    create: {
-      bookingId:      booking.id,
-      paymobOrderId:  intention.paymobOrderId,
-      paymobIntentId: intention.intentionId,
-      amount:         booking.totalAmount,
-      status:         'PROCESSING',
-    },
-  });
-
-  // Advance booking to PAYMENT_PROCESSING
-  await prisma.booking.update({
-    where: { id: booking.id },
-    data:  { status: 'PAYMENT_PROCESSING' },
-  });
 
   res.json({ redirectUrl: intention.redirectUrl, clientSecret: intention.clientSecret });
 }
 
 /**
+ * GET /api/payments/by-order/:orderId
+ * Booking for a Paymob order, used when the guest returns from checkout.
+ */
+async function bookingByOrder(req, res) {
+  const payment = await prisma.payment.findUnique({
+    where:  { paymobOrderId: req.params.orderId },
+    select: { bookingId: true, booking: { select: { guestId: true } } },
+  });
+  if (!payment || payment.booking.guestId !== req.user.id) throw httpError(404, 'Not found');
+  res.json({ bookingId: payment.bookingId });
+}
+
+/**
  * POST /api/webhooks/paymob
- * Receives HMAC-signed transaction notifications from Paymob.
- * Must be idempotent — Paymob may retry the same event.
+ * Signed transaction notifications: the only thing that can confirm a booking.
+ * Idempotent, because Paymob may send the same event more than once.
  */
 async function paymobWebhook(req, res) {
-  const receivedHmac = req.query.hmac;
-
-  // Verify signature — reject if invalid
-  if (!verifyHmac(req.body, receivedHmac)) {
-    console.warn('Paymob webhook: invalid HMAC — rejected');
-    return res.status(401).json({ error: 'Invalid HMAC' });
-  }
-
   let event;
   try {
     event = JSON.parse(req.body.toString());
@@ -124,54 +135,81 @@ async function paymobWebhook(req, res) {
     return res.status(400).json({ error: 'Invalid JSON body' });
   }
 
-  // We only care about transaction events
-  if (event.type !== 'TRANSACTION') {
-    return res.status(200).json({ received: true });
-  }
+  // Other event types are signed differently and we don't use them
+  if (event?.type !== 'TRANSACTION') return res.json({ received: true });
 
   const txn = event.obj;
-  if (!txn) return res.status(200).json({ received: true });
-
-  // Locate our payment record via Paymob order ID
-  const paymobOrderId = txn.order?.id?.toString();
-  if (!paymobOrderId) return res.status(200).json({ received: true });
-
-  const payment = await prisma.payment.findUnique({
-    where:   { paymobOrderId },
-    include: { booking: true },
-  });
-
-  if (!payment) {
-    // Not our booking — ignore (Paymob may send events for other integrations)
-    return res.status(200).json({ received: true });
+  if (!txn || !verifyHmac(txn, req.query.hmac)) {
+    console.warn('Paymob webhook: invalid HMAC — rejected');
+    return res.status(401).json({ error: 'Invalid HMAC' });
   }
 
-  const { payment: newPaymentStatus, booking: newBookingStatus } = resolveStatuses(txn);
+  const orderId = txn.order?.id?.toString();
+  // Fall back to our own reference, so an earlier checkout tab that gets paid
+  // after the guest started a new attempt is still recognised
+  const bookingRef = bookingIdFromReference(txn.order?.merchant_order_id);
+  const payment =
+    (orderId    && await prisma.payment.findUnique({ where: { paymobOrderId: orderId }, include: { booking: true } })) ||
+    (bookingRef && await prisma.payment.findUnique({ where: { bookingId: bookingRef },  include: { booking: true } }));
 
-  // Idempotency: skip if already in this state
-  if (payment.status === newPaymentStatus) {
-    return res.status(200).json({ received: true, skipped: 'already_processed' });
-  }
+  // Paymob may send events for other integrations
+  if (!payment) return res.json({ received: true });
 
-  // Update payment
-  await prisma.payment.update({
-    where: { id: payment.id },
-    data: {
-      status: newPaymentStatus,
-      method: txn.source_data?.type ?? txn.payment_key_claims?.integration_id?.toString() ?? null,
-    },
-  });
+  const status    = paymentStatusFor(txn);
+  const method    = txn.source_data?.type ?? null;
+  const isCurrent = payment.paymobOrderId === orderId;
 
-  // Update booking only if we have a target booking status
-  if (newBookingStatus) {
-    await prisma.booking.update({
-      where: { id: payment.bookingId },
-      data:  { status: newBookingStatus },
+  if (status === 'PAID') {
+    await recordPaid(payment, txn, orderId, method);
+  } else if (isCurrent && status === 'REFUNDED') {
+    await prisma.payment.update({ where: { id: payment.id }, data: { status } });
+  } else if (isCurrent) {
+    // Pending or declined. The guest can retry, so the booking keeps its hold until it
+    // times out. Late or repeated events never undo a payment that already succeeded.
+    await prisma.payment.updateMany({
+      where: { id: payment.id, status: { notIn: ['PAID', 'REFUNDED'] } },
+      data:  { status, method },
     });
   }
 
-  console.log(`Webhook processed: booking ${payment.bookingId} → ${newBookingStatus ?? 'no change'}, payment → ${newPaymentStatus}`);
-  res.status(200).json({ received: true });
+  res.json({ received: true });
 }
 
-module.exports = { initiatePayment, paymobWebhook };
+async function recordPaid(payment, txn, orderId, method) {
+  if (payment.status === 'PAID' || payment.status === 'REFUNDED') {
+    if (payment.paymobOrderId !== orderId) flagForReview('booking paid twice, refund one', payment, txn);
+    return; // repeat notification
+  }
+
+  const expected = Math.round(Number(payment.amount) * 100);
+  if (Number(txn.amount_cents) !== expected || txn.currency !== 'EGP') {
+    flagForReview(`expected ${expected} EGP piastres, got ${txn.amount_cents} ${txn.currency}`, payment, txn);
+    return;
+  }
+
+  const paid = { status: 'PAID', method, paymobOrderId: orderId };
+  try {
+    const confirmed = await prisma.$transaction(async (tx) => {
+      // Simultaneous duplicates queue on this row; only the first gets through
+      const first = await tx.payment.updateMany({ where: { id: payment.id, status: { notIn: ['PAID', 'REFUNDED'] } }, data: paid });
+      if (first.count === 0) return true;
+      const { count } = await tx.booking.updateMany({
+        // EXPIRED means the guest cancelled: take note of the money, don't revive the stay
+        where: { id: payment.bookingId, status: { in: ['PENDING', 'PAYMENT_PROCESSING', 'FAILED'] } },
+        data:  { status: 'CONFIRMED' },
+      });
+      return count > 0;
+    });
+    if (!confirmed) flagForReview('paid after the booking was cancelled, refund the guest', payment, txn);
+  } catch (err) {
+    if (!isDatesTakenError(err)) throw err; // 500, so Paymob sends it again
+    // The hold had ended and someone else booked the dates
+    await prisma.$transaction([
+      prisma.payment.update({ where: { id: payment.id }, data: paid }),
+      prisma.booking.update({ where: { id: payment.bookingId }, data: { status: 'EXPIRED' } }),
+    ]);
+    flagForReview('paid after the dates were taken, refund the guest', payment, txn);
+  }
+}
+
+module.exports = { initiatePayment, bookingByOrder, paymobWebhook };

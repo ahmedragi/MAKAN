@@ -23,6 +23,11 @@ function authenticate(req, res, next) {
   }
 }
 
+/** Attaches req.user when a valid token is present; anonymous visitors pass through. */
+function optionalAuth(req, res, next) {
+  authenticate(req, res, () => next());
+}
+
 /**
  * Role guard — use after authenticate().
  * @param {...string} roles  Allowed roles (e.g. 'HOST', 'GUEST')
@@ -38,4 +43,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { authenticate, requireRole };
+module.exports = { authenticate, optionalAuth, requireRole };

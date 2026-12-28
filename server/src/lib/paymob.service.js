@@ -35,7 +35,7 @@ async function createIntention({ bookingId, amountEGP, guestEmail, guestName, pr
     payment_methods: integrationIds,
     items: [
       {
-        name:     propertyTitle.slice(0, 100),
+        name:     propertyTitle.slice(0, 50) /* Paymob's limit */,
         amount:   amountCents,
         description: `SmartStay booking ${bookingId}`,
         quantity: 1,
@@ -54,7 +54,7 @@ async function createIntention({ bookingId, amountEGP, guestEmail, guestName, pr
       last_name:  guestName.split(' ').slice(1).join(' ') || '.',
       email:      guestEmail,
     },
-    metadata: { booking_id: bookingId },
+    special_reference: `${bookingId}_${Date.now()}`, // comes back as order.merchant_order_id
     redirection_url: `${process.env.FRONTEND_URL}/payment/return`,
     notification_url: `${process.env.BACKEND_URL || 'http://localhost:4000'}/api/webhooks/paymob`,
   };
@@ -67,6 +67,7 @@ async function createIntention({ bookingId, amountEGP, guestEmail, guestName, pr
         Authorization: `Token ${process.env.PAYMOB_SECRET_KEY}`,
         'Content-Type': 'application/json',
       },
+      timeout: 15_000,
     }
   );
 
@@ -77,37 +78,41 @@ async function createIntention({ bookingId, amountEGP, guestEmail, guestName, pr
 
   return {
     clientSecret:   client_secret,
-    paymobOrderId:  response.data.id?.toString() ?? null,
+    paymobOrderId:  response.data.intention_order_id?.toString() ?? null, // webhooks identify payments by this
     intentionId:    response.data.id?.toString() ?? null,
     redirectUrl,
   };
 }
 
-/**
- * Verify Paymob HMAC signature on incoming webhook.
- * Paymob sends the signature in the `hmac` query param.
- *
- * For the Intentions webhook, the concatenation string is built from
- * specific fields in the transaction object, in a fixed order defined
- * in the Paymob dashboard (Security → HMAC field order).
- *
- * We verify by recomputing and comparing with the received HMAC.
- *
- * @param {Buffer|string} rawBody   — raw request body (must NOT be JSON-parsed)
- * @param {string}        receivedHmac — value from ?hmac= query param
- * @returns {boolean}
- */
-function verifyHmac(rawBody, receivedHmac) {
-  if (!receivedHmac) return false;
-
-  // Paymob HMAC is computed over the raw JSON body string
-  const computed = crypto
-    .createHmac('sha512', process.env.PAYMOB_HMAC_SECRET)
-    .update(rawBody)
-    .digest('hex')
-    .toUpperCase();
-
-  return computed === receivedHmac.toUpperCase();
+/** Our reference is "<bookingId>_<timestamp>": unique per attempt, traceable to the booking. */
+function bookingIdFromReference(reference) {
+  return reference ? String(reference).split('_')[0] : null;
 }
 
-module.exports = { createIntention, verifyHmac };
+// Fields Paymob signs, in the order it documents:
+// https://developers.paymob.com/paymob-docs/developers/webhook-callbacks-and-hmac/hmac/hmac-transaction-callback
+const HMAC_FIELDS = [
+  'amount_cents', 'created_at', 'currency', 'error_occured', 'has_parent_transaction',
+  'id', 'integration_id', 'is_3d_secure', 'is_auth', 'is_capture', 'is_refunded',
+  'is_standalone_payment', 'is_voided', 'order.id', 'owner', 'pending',
+  'source_data.pan', 'source_data.sub_type', 'source_data.type', 'success',
+];
+
+/** The string Paymob signs for a transaction (`obj` in the webhook body). */
+function hmacString(txn) {
+  return HMAC_FIELDS
+    .map(path => path.split('.').reduce((value, key) => value?.[key], txn) ?? '')
+    .join('');
+}
+
+/** Check the signature Paymob sends as ?hmac= with a transaction webhook. */
+function verifyHmac(txn, receivedHmac) {
+  const secret = process.env.PAYMOB_HMAC_SECRET;
+  if (!secret || typeof receivedHmac !== 'string') return false;
+
+  const computed = crypto.createHmac('sha512', secret).update(hmacString(txn)).digest();
+  const received = Buffer.from(receivedHmac, 'hex');
+  return received.length === computed.length && crypto.timingSafeEqual(received, computed);
+}
+
+module.exports = { createIntention, verifyHmac, hmacString, bookingIdFromReference };

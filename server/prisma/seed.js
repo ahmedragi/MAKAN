@@ -64,6 +64,28 @@ async function main() {
         'https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800',
       ],
     },
+    {
+      title: 'Arched Garden Flat in Zamalek',
+      description: 'One-bedroom flat with an arched alcove, warm plaster walls and morning light. A short walk from the Nile.',
+      location: 'Zamalek, Cairo',
+      pricePerNight: 1400,
+      amenities: ['WiFi', 'Air conditioning', 'Kitchen', 'Washer'],
+      photos: [
+        'https://images.unsplash.com/photo-1788927775194-70e9b280dd79?w=800',
+        'https://images.unsplash.com/photo-1724921812241-6554e4703ef0?w=800',
+      ],
+    },
+    {
+      title: 'Farmhouse among the Trees, Fayoum',
+      description: 'Two-storey farmhouse with its own lawn and fruit trees. Quiet nights, breakfast outside, and space for children to run.',
+      location: 'Tunis Village, Fayoum',
+      pricePerNight: 1650,
+      amenities: ['WiFi', 'Kitchen', 'BBQ', 'Parking', 'Kids area', 'Pets allowed'],
+      photos: [
+        'https://images.unsplash.com/photo-1655986930643-43a1766be20c?w=800',
+        'https://images.unsplash.com/photo-1710689208379-2b2f1c6620ca?w=800',
+      ],
+    },
   ];
 
   for (const p of properties) {
