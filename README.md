@@ -1,4 +1,4 @@
-# SmartStay
+# MAKAN · مكان
 
 A full-stack short-term rental platform for Egyptian coastal destinations (Sahel, Gouna, Ain Sokhna). Built with the PERN stack — PostgreSQL, Express, React, Node — and integrated with Paymob for local Egyptian payment methods (Meeza, Fawry, cards, wallets).
 
@@ -217,4 +217,4 @@ Paymob can't reach `localhost`. To test payments locally, expose port 4000 with 
 
 ## Resume Line *(fill in when shipped)*
 
-> Built SmartStay, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinations, featuring a Postgres-level double-booking prevention system and a webhook-driven payment state machine integrated with Paymob (Meeza, Fawry, card payments). Deployed live, used by N test users.
+> Built Makan, a full-stack rental booking platform (PERN) for short-term stays in Egyptian coastal destinations, featuring a Postgres-level double-booking prevention system and a webhook-driven payment state machine integrated with Paymob (Meeza, Fawry, card payments). Deployed live, used by N test users.

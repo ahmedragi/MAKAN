@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { destinationFor } from '../lib/destinations';
 import { egp } from '../lib/format';
 import useTitle from '../lib/useTitle';
 import Icon from '../components/Icon';
@@ -102,7 +101,7 @@ export default function BookingConfirmationPage() {
   const paid    = booking.payment?.status === 'PAID';
 
   return (
-    <div className="container container-narrow page-body" data-destination={destinationFor(booking.property.location)?.key ?? ''}>
+    <div className="container container-narrow page-body">
       <div className={`status-panel tone-${meta.tone}`}>
         <Icon name={meta.icon} size={28} />
         <div>

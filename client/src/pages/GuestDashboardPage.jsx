@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import { egp, formatDay, nightsBetween, plural } from '../lib/format';
 import useTitle from '../lib/useTitle';
-import { DestinationTag, Thumb } from '../components/PropertyCard';
+import { Thumb } from '../components/PropertyCard';
 import StatusBadge, { bookingStatus } from '../components/StatusBadge';
 
 export default function GuestDashboardPage() {
@@ -42,7 +42,6 @@ export default function GuestDashboardPage() {
             <Link key={b.id} to={`/bookings/${b.id}/confirmation`} className="row-card row-link">
               <div className="thumb"><Thumb src={b.property.photos?.[0]} width={300} /></div>
               <div className="row-body">
-                <DestinationTag location={b.property.location} />
                 <h2>{b.property.title}</h2>
                 <p className="muted">
                   {formatDay(b.checkIn, 'short')} to {formatDay(b.checkOut, 'medium')} · {plural(nightsBetween(b.checkIn, b.checkOut), 'night')}

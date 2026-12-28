@@ -1,13 +1,5 @@
 import { Link } from 'react-router-dom';
-import { destinationFor } from '../lib/destinations';
 import { egp, nightsBetween, plural } from '../lib/format';
-
-/** Small destination label. Unmapped locations simply get no tag. */
-export function DestinationTag({ location }) {
-  const destination = destinationFor(location);
-  if (!destination) return null;
-  return <span className="destination-tag" data-destination={destination.key}>{destination.name}</span>;
-}
 
 export function Thumb({ src, alt = '', width = 600 }) {
   if (!src) return <div className="photo-empty">No photo yet</div>;
@@ -24,16 +16,12 @@ export default function PropertyCard({ property, checkIn = '', checkOut = '' }) 
     <Link
       to={`/properties/${property.id}${query}`}
       className="property-card"
-      data-destination={destinationFor(property.location)?.key ?? ''}
     >
       <div className="property-card-img">
         <Thumb src={property.photos?.[0]} alt={property.title} />
       </div>
       <div className="property-card-body">
-        <div className="property-card-place">
-          <DestinationTag location={property.location} />
-          <span>{property.location}</span>
-        </div>
+        <p className="property-card-place">{property.location}</p>
         <h3 className="property-card-title">{property.title}</h3>
         <p className="property-card-price">
           <strong>{egp(property.pricePerNight)}</strong> / night

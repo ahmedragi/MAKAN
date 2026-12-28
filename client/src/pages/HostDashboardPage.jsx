@@ -4,7 +4,7 @@ import api from '../lib/api';
 import { egp, formatDay, isoDay, nightsBetween, plural } from '../lib/format';
 import useTitle from '../lib/useTitle';
 import Icon from '../components/Icon';
-import { DestinationTag, Thumb } from '../components/PropertyCard';
+import { Thumb } from '../components/PropertyCard';
 import StatusBadge, { BOOKING_STATUS, bookingStatus } from '../components/StatusBadge';
 
 export default function HostDashboardPage() {
@@ -77,7 +77,6 @@ function ListingsTab() {
             <div className="row-body">
               <div className="tag-row">
                 <StatusBadge tone={p.isActive ? 'success' : 'neutral'}>{p.isActive ? 'Live' : 'Hidden'}</StatusBadge>
-                <DestinationTag location={p.location} />
               </div>
               <h2>{p.title}</h2>
               <p className="muted">{p.location}</p>

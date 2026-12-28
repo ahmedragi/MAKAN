@@ -50,7 +50,7 @@ export default function LoginPage() {
         </button>
       </form>
       <p className="auth-switch">
-        New to SmartStay? <Link to="/signup" state={state} className="text-link">Sign up</Link>
+        New to Makan? <Link to="/signup" state={state} className="text-link">Sign up</Link>
       </p>
     </div>
   );

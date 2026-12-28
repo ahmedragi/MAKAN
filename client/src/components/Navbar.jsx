@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Logo from './Logo';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -19,7 +20,7 @@ export default function Navbar() {
     <header className="navbar" onKeyDown={e => e.key === 'Escape' && close()}>
       <nav className="container navbar-inner" aria-label="Main">
         <Link to="/" className="brand" onClick={close}>
-          <img src="/favicon.svg" alt="" width="26" height="26" /> SmartStay
+          <Logo />
         </Link>
 
         <button

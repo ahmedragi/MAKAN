@@ -37,7 +37,7 @@ async function createIntention({ bookingId, amountEGP, guestEmail, guestName, pr
       {
         name:     propertyTitle.slice(0, 50) /* Paymob's limit */,
         amount:   amountCents,
-        description: `SmartStay booking ${bookingId}`,
+        description: `Makan booking ${bookingId}`,
         quantity: 1,
       },
     ],

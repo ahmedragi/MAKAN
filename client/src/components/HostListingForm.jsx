@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
-import { destinationFor, DESTINATIONS } from '../lib/destinations';
-import { DestinationTag, Thumb } from './PropertyCard';
+import { Thumb } from './PropertyCard';
 import Icon from './Icon';
 
 const AMENITY_OPTIONS = [
@@ -102,9 +101,7 @@ export default function HostListingForm({ existing, onSaved }) {
         <label htmlFor="listing-location">Location</label>
         <input id="listing-location" name="location" value={form.location} onChange={onChange} required placeholder="North Coast, Marina 5" aria-describedby="location-hint" />
         <p id="location-hint" className="field-hint">
-          {destinationFor(form.location)
-            ? <>Guests will find this under <DestinationTag location={form.location} /></>
-            : `Mention ${DESTINATIONS.map(d => d.name).join(', ')} or a known area so guests can find it by destination.`}
+          Include the area and the city or coast, so guests can find it in search.
         </p>
       </div>
 

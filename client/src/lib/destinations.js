@@ -1,9 +1,9 @@
 /**
- * Destination registry. Colours live in src/tokens.css under the same key.
+ * Destinations shown on the landing page. Colours live in src/tokens.css under the same key.
  *
  * Listings store a free-text location, so `places` maps what hosts type
  * ("North Coast — Marina 5") to the destination guests browse ("Sahel").
- * Locations that match nothing keep the neutral brand accent.
+ * The rest of the site is not themed by destination.
  */
 const unsplash = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&q=75`;
 
@@ -11,25 +11,28 @@ export const DESTINATIONS = [
   {
     key: 'cairo',
     name: 'Cairo',
+    arabic: 'القاهرة',
+    phrase: 'in Cairo',
     tagline: 'Old stone, rooftops and city light',
     photo: unsplash('photo-1572252009286-268acec5ca0a'),
-    photoAlt: 'Minarets and domes of historic Cairo',
     places: ['cairo', 'giza', 'zamalek', 'maadi', 'heliopolis'],
   },
   {
     key: 'sahel',
     name: 'Sahel',
+    arabic: 'الساحل',
+    phrase: 'in Sahel',
     tagline: 'North Coast beaches and turquoise water',
     photo: unsplash('photo-1593663094448-9ea85c6e8456'),
-    photoAlt: 'Turquoise Mediterranean bay with a sandy beach',
-    places: ['sahel', 'north coast', 'alamein', 'matrouh', 'sidi abdel rahman', 'ras el hekma'],
+    places: ['sahel', 'marassi', 'north coast', 'alamein', 'matrouh', 'sidi abdel rahman', 'ras el hekma'],
   },
   {
     key: 'countryside',
     name: 'Countryside',
+    arabic: 'الريف',
+    phrase: 'in the countryside',
     tagline: 'Palms, farmland and the slow Nile',
     photo: unsplash('photo-1775228673944-392d47296240'),
-    photoAlt: 'A felucca on the Nile beside green farmland',
     places: ['countryside', 'fayoum', 'nile delta', 'tunis village', 'dahshur'],
   },
 ];

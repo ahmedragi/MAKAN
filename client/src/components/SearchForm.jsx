@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
-import { DESTINATIONS } from '../lib/destinations';
 import { addDays, todayIso } from '../lib/format';
 import Icon from './Icon';
 
-/** Destination + dates. Calls onSearch with only the fields that are filled in. */
+/** Place + dates. Calls onSearch with only the fields that are filled in. */
 export default function SearchForm({ initial = {}, onSearch, busy = false }) {
   const [form, setForm] = useState({ location: '', checkIn: '', checkOut: '' });
 
-  // Follow the URL (chips, back/forward)
+  // Follow the URL (back/forward, shared links)
   useEffect(() => {
     setForm({
       location: initial.location || '',
@@ -38,14 +37,11 @@ export default function SearchForm({ initial = {}, onSearch, busy = false }) {
   return (
     <form onSubmit={onSubmit} className="search-bar" role="search">
       <div className="search-field search-field-wide">
-        <label htmlFor="search-location">Destination</label>
+        <label htmlFor="search-location">Where</label>
         <input
-          id="search-location" name="location" list="destination-options" autoComplete="off"
+          id="search-location" name="location" autoComplete="off"
           placeholder="Anywhere in Egypt" value={form.location} onChange={onChange}
         />
-        <datalist id="destination-options">
-          {DESTINATIONS.map(d => <option key={d.key} value={d.name} />)}
-        </datalist>
       </div>
       <div className="search-field">
         <label htmlFor="search-in">Check-in</label>

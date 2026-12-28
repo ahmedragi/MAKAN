@@ -48,7 +48,7 @@ const PORT = process.env.PORT || 4000;
 // Don't start listening when imported by tests
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`SmartStay API running on port ${PORT}`);
+    console.log(`Makan API running on port ${PORT}`);
   });
 
   // Give back dates from abandoned checkouts

@@ -2,11 +2,10 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { destinationFor } from '../lib/destinations';
 import { addDays, egp, isoDay, nightsBetween, overlapsBooked, plural, todayIso } from '../lib/format';
 import useTitle from '../lib/useTitle';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
-import { DestinationTag, Thumb } from '../components/PropertyCard';
+import { Thumb } from '../components/PropertyCard';
 import Icon from '../components/Icon';
 
 export default function PropertyDetailPage() {
@@ -63,12 +62,9 @@ export default function PropertyDetailPage() {
   }
 
   return (
-    <div className="container page-body has-book-bar" data-destination={destinationFor(property.location)?.key ?? ''}>
+    <div className="container page-body has-book-bar">
       <div className="detail-head">
-        <div className="property-card-place">
-          <DestinationTag location={property.location} />
-          <span>{property.location}</span>
-        </div>
+        <p className="muted">{property.location}</p>
         <h1>{property.title}</h1>
         <p className="muted">Hosted by {property.host?.name}</p>
       </div>

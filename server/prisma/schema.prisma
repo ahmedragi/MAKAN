@@ -1,4 +1,4 @@
-// SmartStay — Prisma schema
+// Makan — Prisma schema
 // DB: PostgreSQL  |  ORM: Prisma 5
 
 generator client {

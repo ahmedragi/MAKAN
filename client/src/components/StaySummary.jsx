@@ -1,5 +1,5 @@
 import { formatDay, nightsBetween } from '../lib/format';
-import { DestinationTag, Thumb } from './PropertyCard';
+import { Thumb } from './PropertyCard';
 
 /** Property snippet and dates, shared by checkout and booking detail. */
 export default function StaySummary({ property, checkIn, checkOut, children }) {
@@ -8,7 +8,6 @@ export default function StaySummary({ property, checkIn, checkOut, children }) {
       <div className="stay-summary-property">
         <div className="thumb"><Thumb src={property.photos?.[0]} width={300} /></div>
         <div>
-          <DestinationTag location={property.location} />
           <h2>{property.title}</h2>
           <p className="muted">{property.location}</p>
           {children}

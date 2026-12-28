@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════
-   SmartStay design tokens — "One brand, multiple destination personalities"
+   Makan design tokens. One brand colour across the site; destination
+   palettes are used by the landing page hero only.
 
-   Adding a destination:
+   Adding a destination to the hero:
      1. add a [data-destination="…"] block below
      2. add an entry in src/lib/destinations.js
    Components only ever read --accent*, never a destination's own colour.
@@ -39,7 +40,8 @@
   --destination-countryside-strong: #5E7245;    /* Olive, darkened for white text */
 
   /* Type */
-  --font-heading: 'Alexandria', 'Segoe UI', system-ui, sans-serif;
+  --font-heading: 'Marcellus', Georgia, serif;   /* one weight: 400 */
+  --font-arabic: 'Amiri', 'Traditional Arabic', serif;
   --font-body: 'Karla', 'Segoe UI', system-ui, sans-serif;
 
   /* Shape and depth */
@@ -48,12 +50,12 @@
   --shadow-raised: 0 1px 2px rgb(41 41 41 / .05), 0 10px 28px -14px rgb(41 41 41 / .22);
 }
 
-/* Active accent. Neutral charcoal until a destination is known. */
-:root, [data-destination] {
-  --accent: #292929;          /* decorative shapes, large graphics */
-  --accent-strong: #292929;   /* button fills, links, small text */
-  --accent-secondary: #C9C3BA;
-  --accent-dark: #292929;
+/* Brand accent: Deep Ocean */
+:root {
+  --accent: #245466;          /* decorative shapes, large graphics */
+  --accent-strong: #245466;   /* button fills, links, small text */
+  --accent-secondary: #A9C3CA;
+  --accent-dark: #173B49;
   --motif: none;
 }
 [data-destination="cairo"] {

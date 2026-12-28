@@ -8,6 +8,7 @@ import useTitle from '../lib/useTitle';
 import SearchForm from '../components/SearchForm';
 import PropertyCard, { PropertyGridSkeleton } from '../components/PropertyCard';
 import Icon from '../components/Icon';
+import { ArabicWord } from '../components/Logo';
 
 const PAYMENT_METHODS = [
   { icon: 'card',  name: 'Bank cards and Meeza', note: 'Pay online in Egyptian pounds' },
@@ -19,6 +20,7 @@ export default function HomePage() {
   useTitle('');
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [placeKey, setPlaceKey] = useState(DESTINATIONS[0].key);
   const [stays, setStays] = useState(null); // null while loading, [] if none or unavailable
 
   useEffect(() => {
@@ -27,40 +29,46 @@ export default function HomePage() {
       .catch(() => setStays([]));
   }, []);
 
-  const countIn = (key) => stays?.filter(p => destinationFor(p.location)?.key === key).length ?? 0;
+  const canHost = !user || user.role === 'HOST';
+  const place = DESTINATIONS.find(d => d.key === placeKey);
+  const count = stays?.filter(p => destinationFor(p.location)?.key === placeKey).length ?? 0;
 
   return (
     <>
-      <section className="hero container">
-        <h1>Stay in the city, by the sea, or out in the fields.</h1>
-        <p className="hero-lead">Apartments, chalets and villas across Egypt, booked in minutes.</p>
-        <SearchForm onSearch={values => navigate(`/search?${new URLSearchParams(values)}`)} />
-      </section>
-
-      <section className="container" aria-label="Destinations">
-        <div className="destination-panels">
-          {DESTINATIONS.map(d => (
-            <Link key={d.key} to={`/search?location=${d.name}`} className="destination-panel" data-destination={d.key}>
-              <div className="destination-photo">
-                <img
-                  src={`${d.photo}&w=900`}
-                  srcSet={`${d.photo}&w=500 500w, ${d.photo}&w=900 900w`}
-                  sizes="(max-width: 760px) 100vw, 380px"
-                  alt={d.photoAlt}
-                />
-              </div>
-              <div className="motif" />
-              <div className="destination-caption">
-                <h2>{d.name}</h2>
-                <p>{d.tagline}</p>
-                <span className="destination-go">
-                  {countIn(d.key) > 0 ? `See ${plural(countIn(d.key), 'stay')}` : 'Explore'} <Icon name="arrow" size={18} />
-                </span>
-              </div>
-            </Link>
+      <div data-destination={place.key}>
+        <section className="hero">
+          {DESTINATIONS.map((d, i) => (
+            <img
+              key={d.key} alt="" className={`hero-photo ${d === place ? 'on' : ''}`}
+              srcSet={[800, 1400, 2200].map(w => `${d.photo}&w=${w} ${w}w`).join(', ')}
+              sizes="100vw" src={`${d.photo}&w=1400`} fetchpriority={i === 0 ? 'high' : 'low'}
+            />
           ))}
+          <div className="container hero-inner">
+            <div>
+              <div className="motif" />
+              <h1>Find your makan {place.phrase}</h1>
+              <p className="hero-lead">{place.tagline}</p>
+              <Link to={`/search?location=${place.name}`} className="btn hero-go">
+                {count > 0 ? `See ${plural(count, 'stay')}` : 'Explore'} {place.phrase} <Icon name="arrow" size={18} />
+              </Link>
+            </div>
+            <div className="place-picker" role="group" aria-label="Choose a destination">
+              {DESTINATIONS.map(d => (
+                <button key={d.key} type="button" aria-pressed={d === place} onClick={() => setPlaceKey(d.key)}>
+                  <span className="place-window"><img src={`${d.photo}&w=300&h=400`} alt="" /></span>
+                  <span className="place-arabic" lang="ar" dir="rtl">{d.arabic}</span>
+                  <span className="place-name">{d.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div className="container hero-search">
+          <SearchForm onSearch={values => navigate(`/search?${new URLSearchParams(values)}`)} />
         </div>
-      </section>
+      </div>
 
       {(stays === null || stays.length > 0) && (
         <section className="container section">
@@ -70,7 +78,7 @@ export default function HomePage() {
           </div>
           {stays === null
             ? <PropertyGridSkeleton count={3} />
-            : <div className="property-grid">{stays.slice(0, 6).map(p => <PropertyCard key={p.id} property={p} />)}</div>}
+            : <div className="property-grid">{stays.slice(0, stays.length < 6 ? 3 : 6).map(p => <PropertyCard key={p.id} property={p} />)}</div>}
         </section>
       )}
 
@@ -86,19 +94,23 @@ export default function HomePage() {
         </ul>
       </section>
 
-      {(!user || user.role === 'HOST') && (
-        <section className="container section">
-          <div className="host-cta">
-            <div>
-              <h2>Have a place guests would love?</h2>
-              <p className="muted">List your apartment, chalet or farmhouse and manage bookings in one dashboard.</p>
-            </div>
-            <Link to={user ? '/host/listings/new' : '/signup?role=host'} className="btn btn-secondary">
-              {user ? 'Add a listing' : 'Become a host'}
-            </Link>
+      <section className="name-band">
+        <div className="container">
+          <div>
+            <h2>Makan means place</h2>
+            <p>
+              It's the everyday Arabic word for where you are, and where you'd rather be.
+              {canHost && ' If you have one guests would love, list it and manage every booking from one dashboard.'}
+            </p>
+            {canHost && (
+              <Link to={user ? '/host/listings/new' : '/signup?role=host'} className="btn hero-go">
+                {user ? 'Add a listing' : 'Become a host'}
+              </Link>
+            )}
           </div>
-        </section>
-      )}
+          <ArabicWord className="word" />
+        </div>
+      </section>
     </>
   );
 }

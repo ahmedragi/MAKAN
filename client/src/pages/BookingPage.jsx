@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { destinationFor } from '../lib/destinations';
 import { egp, nightsBetween, plural } from '../lib/format';
 import useTitle from '../lib/useTitle';
 import StaySummary from '../components/StaySummary';
@@ -57,7 +56,7 @@ export default function BookingPage() {
   const total = nights * Number(property.pricePerNight);
 
   return (
-    <div className="container page-body" data-destination={destinationFor(property.location)?.key ?? ''}>
+    <div className="container page-body">
       <h1 className="page-title">Confirm your booking</h1>
 
       <div className="detail-layout">

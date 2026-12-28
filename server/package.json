@@ -1,7 +1,7 @@
 {
   "name": "smartstay-server",
   "version": "1.0.0",
-  "description": "SmartStay API — Express + Prisma + PostgreSQL",
+  "description": "Makan API — Express + Prisma + PostgreSQL",
   "main": "src/index.js",
   "scripts": {
     "dev": "nodemon src/index.js",
